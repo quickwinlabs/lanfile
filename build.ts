@@ -32,9 +32,18 @@ const LIVE_BASES = (process.env.LIVE_BASE || '')
 
 // exe 运行时提供的内置模块；NODE_ENV/DEBUG 走生产版
 const EXTERNALS = ['gui', 'std', 'os', 'sock', 'ffi', 'wolfssl', 'brotli']
+// 构建时间（UTC+8，YYYY-MM-DD HH:mm）：设置页展示。define 注入为字符串字面量。
+// 偏移 +8h 后用 getUTC* 取，无论构建机时区都显示北京时间。
+const now = new Date(Date.now() + 8 * 3600 * 1000)
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const buildTime = `${now.getUTCFullYear()}-${pad2(now.getUTCMonth() + 1)}-${pad2(now.getUTCDate())} ${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}`
 const TRANSFORM = {
     jsx: 'react-jsx',
-    define: { 'process.env.NODE_ENV': '"production"', DEBUG: 'false' },
+    define: {
+        'process.env.NODE_ENV': '"production"',
+        DEBUG: 'false',
+        __BUILD_TIME__: JSON.stringify(buildTime),
+    },
 } as const
 
 // BASE 必须是 BASES 的键（字面量），改错类型检查会拦（TS7053）

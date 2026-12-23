@@ -954,6 +954,7 @@ function App({ addrs, initIdx, port, uploadDir, exe }: {
         <Link href='https://quickwinlabs.github.io/lanfile/'
               onClick={(url) => ShellExecute(hwndMain ?? NULL, 'open', url, NULL, NULL, 1)}
               style={{ height: 18 }}>关于 lanfile</Link>
+        <w type="STATIC" text={'构建于 ' + __BUILD_TIME__} style={{ height: 18 }} />
         <w type="STATIC" style={{ flexGrow: 1 }} />
         <w type="STATIC"
            ws={WindowStyle.VISIBLE | WindowStyle.CLIPCHILDREN}

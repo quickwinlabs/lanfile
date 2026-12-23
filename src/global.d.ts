@@ -4,3 +4,5 @@ declare module '*.html' {
     const html: string
     export default html
 }
+// 构建时间（build.ts define 注入，字符串字面量）：设置页展示
+declare const __BUILD_TIME__: string
