@@ -951,7 +951,7 @@ function App({ addrs, initIdx, port, uploadDir, exe }: {
              style={{ flexGrow: 1, height: CTRL_H }} />
           <Button onClick={() => openInFolder(logPath())} style={{ width: OPEN_FOLDER_W, height: CTRL_H }}>打开文件夹</Button>
         </w>
-        <Link href='https://quickwinlabs.github.io/quickwin-demos/lanfile/'
+        <Link href='https://quickwinlabs.github.io/lanfile/'
               onClick={(url) => ShellExecute(hwndMain ?? NULL, 'open', url, NULL, NULL, 1)}
               style={{ height: 18 }}>关于 lanfile</Link>
         <w type="STATIC" style={{ flexGrow: 1 }} />
