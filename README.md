@@ -58,7 +58,7 @@ dist\lanfile.exe     # 直接运行；-o CON 看 stdout，-o LOG 落日志
 4. `[exe][brotli(js)][u32 len]["QWBR"]` 内嵌
 
 push 到 main 时 CI 自动构建并部署 Pages；`LIVE_BASE` 由 CI 推断成
-`https://<owner>.github.io/<repo>`，因此额外产出 live 版（exe 极小，启动时拉最新代码）
+`https://<owner>.github.io/<repo>`，因此额外产出 live 版（启动时拉最新代码，需联网；完整版代码内嵌 exe，可离线使用）
 与 `dist/chunk-*.js`。仓库 Pages 的 Source 需设为 **GitHub Actions**。
 
 ## License
