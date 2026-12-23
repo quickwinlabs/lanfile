@@ -54,7 +54,15 @@ function embed(exe: Buffer, js: Buffer): Buffer {
 // QuickWin 不是浏览器也不是 Node：用中性平台，避免命中依赖的 browser/node 条件
 // （browser 会把引用 DOM 的专属入口打进来，QuickWin 没有 DOM）；neutral 默认不解析
 // mainFields，当前依赖都走 exports 不受影响
-const roll = (input: string) => rolldown({ input, external: EXTERNALS, platform: 'neutral', transform: TRANSFORM })
+// experimental.importAttributes：启用 `import x from './y.html' with { type: 'text' }`
+// 把非 JS 资源内联成字符串（server.ts 的手机页模板 src/web/mobile.html 走这里）
+const roll = (input: string) => rolldown({
+    input,
+    external: EXTERNALS,
+    platform: 'neutral',
+    transform: TRANSFORM,
+    experimental: { importAttributes: true },
+})
 
 // 图标盖进底座
 let exe: Buffer = readFileSync(exeSrc)
