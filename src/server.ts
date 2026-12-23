@@ -55,6 +55,83 @@ function disposition(name: string): string {
     return 'attachment; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(name)
 }
 
+// ── stored ZIP（无压缩）打包：本地头 + 数据 + 中央目录 + EOCD ──
+const CRC_TABLE = (() => {
+    const t = new Uint32Array(256)
+    for (let n = 0; n < 256; n++) {
+        let c = n
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1)
+        t[n] = c >>> 0
+    }
+    return t
+})()
+function crc32(u8: Uint8Array): number {
+    let c = 0xFFFFFFFF
+    for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8)
+    return (c ^ 0xFFFFFFFF) >>> 0
+}
+/** 生成 stored ZIP（不压缩）：文件名按 UTF-8 写入（flag 0x0800）。 */
+function buildZip(files: { name: string; data: Uint8Array }[]): Uint8Array {
+    const enc = new TextEncoder()
+    const local: Uint8Array[] = []
+    const central: Uint8Array[] = []
+    let offset = 0
+    for (const f of files) {
+        const nb = enc.encode(f.name)
+        const crc = crc32(f.data)
+        const size = f.data.length
+        const lh = new Uint8Array(30 + nb.length)
+        const lv = new DataView(lh.buffer)
+        lv.setUint32(0, 0x04034b50, true)   // 本地文件头签名
+        lv.setUint16(4, 20, true)           // version needed
+        lv.setUint16(6, 0x0800, true)       // flags: UTF-8 文件名
+        lv.setUint16(8, 0, true)            // method: stored
+        lv.setUint16(10, 0, true)           // mod time
+        lv.setUint16(12, 0, true)           // mod date
+        lv.setUint32(14, crc, true)
+        lv.setUint32(18, size, true)        // compressed size (= size)
+        lv.setUint32(22, size, true)        // uncompressed size
+        lv.setUint16(26, nb.length, true)
+        lv.setUint16(28, 0, true)
+        lh.set(nb, 30)
+        local.push(lh, f.data)
+        const ch = new Uint8Array(46 + nb.length)
+        const cv = new DataView(ch.buffer)
+        cv.setUint32(0, 0x02014b50, true)   // 中央目录签名
+        cv.setUint16(4, 20, true)           // version made by
+        cv.setUint16(6, 20, true)           // version needed
+        cv.setUint16(8, 0x0800, true)
+        cv.setUint16(10, 0, true)
+        cv.setUint16(12, 0, true)
+        cv.setUint16(14, 0, true)
+        cv.setUint32(16, crc, true)
+        cv.setUint32(20, size, true)
+        cv.setUint32(24, size, true)
+        cv.setUint16(28, nb.length, true)
+        cv.setUint16(30, 0, true)           // extra len
+        cv.setUint16(32, 0, true)           // comment len
+        cv.setUint16(34, 0, true)           // disk start
+        cv.setUint16(36, 0, true)           // internal attrs
+        cv.setUint32(38, 0, true)           // external attrs
+        cv.setUint32(42, offset, true)      // local header offset
+        ch.set(nb, 46)
+        central.push(ch)
+        offset += 30 + nb.length + size
+    }
+    const cdSize = central.reduce((s, c) => s + c.length, 0)
+    const eocd = new Uint8Array(22)
+    const ev = new DataView(eocd.buffer)
+    ev.setUint32(0, 0x06054b50, true)       // EOCD 签名
+    ev.setUint16(8, files.length, true)     // 本盘条目
+    ev.setUint16(10, files.length, true)    // 总条目
+    ev.setUint32(12, cdSize, true)
+    ev.setUint32(16, offset, true)
+    const out = new Uint8Array(offset + cdSize + 22)
+    let p = 0
+    for (const c of [...local, ...central, eocd]) { out.set(c, p); p += c.length }
+    return out
+}
+
 /** 上传相对路径清洗：拒绝对路径/盘符/..；段间统一反斜杠。非法 → '' */
 function sanitizeRel(raw: string): string {
     if (!raw || raw.startsWith('/') || raw.startsWith('\\')) return ''
@@ -81,7 +158,8 @@ function listFragment(): string {
         return '<p class="empty">暂无文件，传输后自动刷新</p>'
     }
     return '<div class="dlbar"><label><input type="checkbox" id="selall">全选</label>'
-        + '<button id="dlsel" disabled>下载选中</button></div>'
+        + '<button id="dlsel" disabled>下载选中</button>'
+        + '<button id="dlzip" disabled>下载 ZIP</button></div>'
         + '<ul>' + lis + '</ul>'
 }
 
@@ -184,6 +262,37 @@ function download(id: number, range: string | null, headOnly: boolean): Response
         },
     })
     return new Response(body, { status: partial ? 206 : 200, headers })
+}
+
+// ── 批量打包下载：勾选文件 → 单个 stored ZIP（一次下载，跨浏览器放行）──
+const ZIP_FILE_MAX = 256 * 1024 * 1024   // 单文件上限：避免 QuickJS OOM 崩服务
+function zipDownload(ids: number[]): Response {
+    const files: { name: string; data: Uint8Array }[] = []
+    for (const id of ids) {
+        const e = shares.get(id)
+        if (!e) continue
+        if (e.size > ZIP_FILE_MAX) {
+            return new Response('file too large for zip: ' + e.rel, { status: 413 })
+        }
+        const fd = wfile.openRead(e.abs)
+        if (!fd) continue
+        try {
+            const buf = new PtrArrayBuffer(e.size)
+            const n = wfile.read(fd, buf, e.size)
+            if (n > 0) files.push({ name: e.rel, data: new Uint8Array(buf.slice(0, n)) })
+        } finally {
+            wfile.close(fd)
+        }
+    }
+    if (files.length === 0) return new Response('empty selection', { status: 400 })
+    const zip = buildZip(files)
+    return new Response(zip, {
+        headers: {
+            'Content-Type': 'application/zip',
+            'Content-Disposition': disposition('lanfile-下载选中.zip'),
+            'Content-Length': String(zip.length),
+        },
+    })
 }
 
 // ── 上传 ──
@@ -316,6 +425,12 @@ export function buildHandler(): ServerHandler {
                         })
                     }
                     return textResponse()
+                }
+                if (path === '/f/zip') {
+                    if (!pwOk(u)) return forbidden()
+                    const ids = (u.searchParams.get('ids') || '').split(',')
+                        .map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n) && n > 0)
+                    return zipDownload(ids)
                 }
                 // 文件名段（/<rel>）可选：URL 尾部带真实文件名让移动 webview 正确命名，
                 // 避免「不认 download 属性 + RFC5987」时 fallback 成 .bin。

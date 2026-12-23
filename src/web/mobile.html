@@ -136,16 +136,19 @@ function beepIfOn() { if (beepOn) beep() }
 // 安卓7 老内核不支持 blob: 下载源 → 卡「待下载」0%）。
 // 「收到」提示音由 pollList 的文件到达（列表刷新）触发，不依赖下载完成。
 // 批量下载：勾选 → 逐个 <a download> 触发（浏览器询问"允许下载多个文件"）
-var boxes = [], selAll = null, dlSel = null
+// 「下载 ZIP」：勾选 → 一次下载打包 zip（跨浏览器放行，不触发多下载限制）
+var boxes = [], selAll = null, dlSel = null, dlZip = null
 function refreshSel() {
   var on = boxes.filter(function (b) { return b.checked })
   dlSel.disabled = on.length === 0
+  if (dlZip) dlZip.disabled = on.length === 0
   selAll.checked = boxes.length > 0 && on.length === boxes.length
 }
 function bindList() {
   boxes = [].slice.call(document.querySelectorAll('input.dl'))
   selAll = document.getElementById('selall')
   dlSel = document.getElementById('dlsel')
+  dlZip = document.getElementById('dlzip')
   if (!boxes.length || !selAll || !dlSel) return
   boxes.forEach(function (b) { b.onchange = refreshSel })
   selAll.onchange = function () {
@@ -163,6 +166,11 @@ function bindList() {
       a.click()
       a.remove()
     })
+  }
+  if (dlZip) dlZip.onclick = function () {
+    var ids = boxes.filter(function (b) { return b.checked })
+      .map(function (b) { return b.getAttribute('data-id') }).join(',')
+    location.href = withPw('/f/zip?ids=' + ids)
   }
   refreshSel()
 }
