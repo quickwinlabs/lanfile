@@ -74,7 +74,7 @@ function listFragment(): string {
     const lis = items.map((e) =>
         '<li><label><input type="checkbox" class="dl" data-id="' + e.id
         + '" data-rel="' + esc(e.rel) + '" data-size="' + e.size + '"></label>'
-        + '<a href="/f/' + e.id + '" data-rel="' + esc(e.rel) + '" data-size="' + e.size + '">'
+        + '<a href="/f/' + e.id + '/' + encodeURIComponent(e.rel) + '" data-rel="' + esc(e.rel) + '" data-size="' + e.size + '">'
         + esc(e.rel) + '</a><span>' + fmtSize(e.size) + '</span></li>'
     ).join('')
     if (items.length === 0) {
@@ -317,7 +317,10 @@ export function buildHandler(): ServerHandler {
                     }
                     return textResponse()
                 }
-                const m = /^\/f\/(\d+)$/.exec(path)
+                // 文件名段（/<rel>）可选：URL 尾部带真实文件名让移动 webview 正确命名，
+                // 避免「不认 download 属性 + RFC5987」时 fallback 成 .bin。
+                const m = /^\/f\/(\d+)(\/.*)?$/
+                    .exec(path)
                 if (m) {
                     if (!pwOk(u)) return forbidden()
                     return download(parseInt(m[1], 10),

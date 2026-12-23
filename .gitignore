@@ -1,3 +1,5 @@
 node_modules/
 dist/
 log_*.txt
+# 本地维护记录（含知乎评论原文，不提交进版本库）
+docs/

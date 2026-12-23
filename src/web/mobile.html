@@ -131,35 +131,10 @@ function beep() {
   } catch (e) { /* 无音频环境（如静音浏览器）忽略 */ }
 }
 function beepIfOn() { if (beepOn) beep() }
-// 文件下载：≤64MB fetch 化（blob 保存）以精确感知「收到」→ 完成后提示；
-// 更大文件走原生 <a> 下载（无法感知完成，不提示，避免误报「下载选中」）。
-var DL_FETCH_MAX = 64 * 1024 * 1024
-function dlFile(a) {
-  var rel = a.getAttribute('data-rel') || ''
-  var size = parseInt(a.getAttribute('data-size') || '0', 10) || 0
-  if (size > DL_FETCH_MAX) {
-    var d = document.createElement('a')
-    d.href = withPw(a.href); d.download = rel
-    document.body.appendChild(d); d.click(); d.remove()
-    return
-  }
-  fetch(withPw(a.href))
-    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob() })
-    .then(function (blob) {
-      var url = URL.createObjectURL(blob)
-      var d = document.createElement('a')
-      d.href = url; d.download = rel
-      document.body.appendChild(d); d.click(); d.remove()
-      setTimeout(function () { URL.revokeObjectURL(url) }, 4000)
-      beepIfOn()   // 下载完成（收到）时提示
-    })
-    .catch(function () { /* 下载失败：静默（列表仍在，可重试） */ })
-}
-document.addEventListener('click', function (ev) {
-  var t = ev.target
-  var a = t && t.closest ? t.closest('a[href^="/f/"]') : null
-  if (a) { ev.preventDefault(); dlFile(a) }
-})
+// 下载一律走原生 <a> 导航（浏览器接管）：fetch 化 + blob 在移动端不可靠
+// （移动 webview 把合成 click 触发的后续下载当自动下载拦截 → 只下第一个；
+// 安卓7 老内核不支持 blob: 下载源 → 卡「待下载」0%）。
+// 「收到」提示音由 pollList 的文件到达（列表刷新）触发，不依赖下载完成。
 // 批量下载：勾选 → 逐个 <a download> 触发（浏览器询问"允许下载多个文件"）
 var boxes = [], selAll = null, dlSel = null
 function refreshSel() {
@@ -182,7 +157,7 @@ function bindList() {
     // fetch 化会丢文件/只下部分；原生 <a> 的 download 属性生效、浏览器逐个放行，能全部下载）
     boxes.filter(function (b) { return b.checked }).forEach(function (b) {
       var a = document.createElement('a')
-      a.href = withPw('/f/' + b.getAttribute('data-id'))
+      a.href = withPw('/f/' + b.getAttribute('data-id') + '/' + encodeURIComponent(b.getAttribute('data-rel') || ''))
       a.download = b.getAttribute('data-rel') || ''
       document.body.appendChild(a)
       a.click()
