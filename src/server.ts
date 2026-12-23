@@ -266,6 +266,18 @@ function download(id: number, range: string | null, headOnly: boolean): Response
 
 // ── 批量打包下载：勾选文件 → 单个 stored ZIP（一次下载，跨浏览器放行）──
 const ZIP_FILE_MAX = 256 * 1024 * 1024   // 单文件上限：避免 QuickJS OOM 崩服务
+/** 取文件名（去掉子目录段） */
+function baseName(p: string): string {
+    const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/'))
+    return i >= 0 ? p.slice(i + 1) : p
+}
+/** ZIP 下载名：第一个文件名 + 「等 N 个文件」；单个直接用原名（补 .zip） */
+function zipName(files: { name: string }[]): string {
+    const first = baseName(files[0] ? files[0].name : 'lanfile')
+    if (files.length <= 1) return first.endsWith('.zip') ? first : first + '.zip'
+    const base = first.length > 60 ? first.slice(0, 60) + '…' : first
+    return base + '等' + files.length + '个文件.zip'
+}
 function zipDownload(ids: number[]): Response {
     const files: { name: string; data: Uint8Array }[] = []
     for (const id of ids) {
@@ -289,7 +301,7 @@ function zipDownload(ids: number[]): Response {
     return new Response(zip, {
         headers: {
             'Content-Type': 'application/zip',
-            'Content-Disposition': disposition('lanfile-下载选中.zip'),
+            'Content-Disposition': disposition(zipName(files)),
             'Content-Length': String(zip.length),
         },
     })
