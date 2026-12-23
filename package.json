@@ -1,0 +1,26 @@
+{
+  "name": "lanfile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A QuickWin desktop app",
+  "scripts": {
+    "build": "tsc && tsc -p tsconfig.build.json && node build.ts"
+  },
+  "dependencies": {
+    "quickwin": "^3.9.0",
+    "react": "^19.3.1",
+    "lean-qr": "^2.7.4"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24",
+    "@types/react": "^19.3.4",
+    "resedit": "^3.1.1",
+    "rolldown": "^1.5.1",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      # LIVE_BASE 默认按 GitHub Pages 项目站点自动推断（https://<owner>.github.io/<repo>）；
+      # 自定义域名或 user/org 站点，就在仓库 Settings → Variables 设 LIVE_BASE 覆盖它。
+      # 另在 Settings → Pages 把 Source 设为 GitHub Actions，deploy-pages 才能部署。
+      - name: Build (tsc + rolldown + brotli embed)
+        env:
+          LIVE_BASE: ${{ vars.LIVE_BASE || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+        run: npm run build
+
+      - name: Assemble pages
+        run: |
+          touch dist/.nojekyll
+
+      - name: Upload exe artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: app-exe
+          path: dist/*.exe
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy-pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

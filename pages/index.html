@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lanfile（局域网文件互传）</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    max-width: 760px; margin: 0 auto; padding: 48px 20px;
+    line-height: 1.7;
+  }
+  h1 { font-size: 1.6em; margin: 0 0 4px; }
+  .sub { color: #666; margin: 0 0 24px; }
+  .shots { margin: 16px 0; }
+  .shots img { display: block; width: 100%; max-width: 520px; border-radius: 6px; margin: 6px 0; }
+  .shot-cap { color: #666; font-size: .85em; text-align: center; margin: -2px 0 12px; }
+  .meta { color: #666; font-size: .85em; margin: 8px 0 16px; }
+  .meta code { font-size: 1em; }
+  .dl {
+    display: inline-block; padding: 9px 22px; border-radius: 8px;
+    background: #2da44e; color: #fff; text-decoration: none; font-weight: 600;
+  }
+  .dl:hover { background: #2c974b; }
+  .dl.live { background: #0969da; margin-left: 10px; }
+  .dl.live:hover { background: #0550ae; }
+  .live-note { color: #666; font-size: .85em; margin: 6px 0 0; }
+  h3 { font-size: 1.05em; margin: 28px 0 8px; }
+  ul { margin: 8px 0; }
+  code { background: rgba(127,127,127,.1); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+  .note { margin-top: 28px; padding: 12px 16px; background: rgba(127,127,127,.08); border-radius: 8px; font-size: .9em; color: #555; }
+  footer { color: #888; font-size: .8em; margin-top: 32px; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+  <h1>lanfile（局域网文件互传）</h1>
+  <p class="sub">
+    让电脑和手机在局域网内直接互传文件，不需要安装，不需要注册，不出外网。
+  </p>
+
+  <div class="shots">
+    <img src="screenshots/win7.png" alt="Windows 7 下的 lanfile" loading="lazy">
+    <div class="shot-cap">Windows 7</div>
+    <img src="screenshots/xp.png" alt="Windows XP 下的 lanfile" loading="lazy">
+    <div class="shot-cap">Windows XP</div>
+    <img src="screenshots/ctxmenu.png" alt="右键菜单：通过 lanfile 分享" loading="lazy">
+    <div class="shot-cap">右键菜单：通过 lanfile 分享</div>
+  </div>
+
+  <p class="meta">
+    1.3 MB &middot; 单文件 &middot; 免安装
+    &middot; Windows XP+ (32 / 64 位)
+  </p>
+
+  <p>
+    <a class="dl" href="{{APP}}.exe" download>下载 {{APP}}.exe</a>
+    <a class="dl live" href="{{APP}}-live.exe" download>下载 live 版</a>
+  </p>
+  <p class="live-note">live 版 exe 极小，启动时从本页拉最新代码；更新时只需重下 live 版 exe，不用等重新发布。</p>
+
+  <h3>用法</h3>
+  <ul>
+    <li><b>收：</b>手机上打开窗口里的地址（或扫左侧二维码；地址栏右侧的「复制」
+        一键复制地址，手机上不用逐字敲），选文件点上传，
+        文件存到 exe 同级的 <code>uploads\</code>。</li>
+    <li><b>发：</b>点「添加文件」挑文件或文件夹，手机页在「从电脑接收」里点开链接下载。</li>
+    <li><b>文字同步：</b>窗口右侧切到「文字」页签，内容可直接编辑；手机页顶部的
+        「文字同步」卡片会实时同步（只保留最新一条）。手机输入文字点「发送到电脑」
+        即写入电脑端；电脑端的「复制 / 粘贴」与系统剪贴板互通。</li>
+    <li><b>右键共享：</b>资源管理器里右键文件或文件夹 &rarr;
+        <i>通过 lanfile 分享</i>，等效于上面的「添加文件」。窗口里的
+        ☑右键菜单 可随时开关这项。</li>
+  </ul>
+
+  <h3>行为细节</h3>
+  <ul>
+    <li><b>单实例：</b>重复启动只把新路径转发给已有窗口（<code>WM_COPYDATA</code>），
+        资源管理器右键多个文件时会自动收敛成一次添加。</li>
+    <li><b>端口：</b>固定 <code>8321</code>；被占用时自动改用随机端口，
+        地址栏会提示「默认端口被占，已改用随机端口」。</li>
+    <li><b>路径安全：</b>上传名做 basename 归一化并拒绝绝对路径与 <code>..</code>，
+        越出 <code>uploads\</code> 的请求返回 <code>400</code>。</li>
+    <li><b>共享文字：</b>只保留最新一条，存在内存里（重启即清空）；手机端每 2 秒轮询一次，
+        页面切到后台时暂停。</li>
+    <li><b>托盘：</b>最小化时藏到托盘（设置里可关）；<b>关窗即退出</b>，不常驻后台。</li>
+    <li><b>传输密码：</b>设置里可开，手机端需先填密码才能收发；适合多人在同一网络时防误传。</li>
+    <li><b>防火墙：</b>启动时检测 Windows 防火墙状态；开着但还没有本程序的入站规则时，
+        提示一键放行（UAC 确认后自动添加，可随时在「允许应用通过防火墙」里删除）。
+        Windows XP 没有这个接口，只能跳过。</li>
+    <li><b>配置：</b>右键菜单、网卡地址、上传目录、提示音、自动复制、托盘最小化、传输密码，
+        写在 <code>%TEMP%\lanfile.json</code>。</li>
+  </ul>
+
+  <h3>技术</h3>
+  <ul>
+    <li>原生 Win32 控件（EDIT / LISTBOX / BUTTON / AUTOCHECKBOX）+ 自绘 QR 面板，
+        不用第三方 UI 框架。</li>
+    <li>二维码用 <a href="https://github.com/kazuhikoarase/lean-qr">lean-qr</a> 生成位图，
+        <code>toImageData</code> 显式指定黑白值后一次性 <code>BitBlt</code> 贴图
+        &mdash; 省略色值会拿到透明黑，GDI 忽略 alpha 导致整块黑块。</li>
+    <li>HTTP 服务端 / 客户端全部走 quickwin 自带 lib（polyfill fetch、URL、TextEncoder），
+        不引入外部包。</li>
+  </ul>
+
+  <div class="note">
+    <strong>安全提示：</strong>局域网内任何能访问该端口的人都能上传和下载，
+    代码未实现鉴权 / 限速 / 文件类型过滤（传输密码只是访问门槛，非加密）。
+    请只在可信网络里用。
+  </div>
+
+  <footer>
+    每次 push 由 <code>npm run build</code>（tsc + rolldown + brotli embed）自动构建
+    &mdash; <a href="https://github.com/quickwinlabs/lanfile">源码在 GitHub</a>。
+  </footer>
+</body>
+</html>
